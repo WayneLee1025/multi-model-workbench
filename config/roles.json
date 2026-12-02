@@ -1,0 +1,83 @@
+[
+  {
+    "id": "pm",
+    "name": "项目经理",
+    "description": "明确目标、拆分工作、识别依赖，输出可验收的任务计划。",
+    "engine": "claude",
+    "model": "claude-opus-5-5",
+    "access": "read-only",
+    "model_label": "Opus 5.5"
+  },
+  {
+    "id": "editor",
+    "name": "主编",
+    "description": "判断内容取舍，整理结构，指出读者最需要看到的信息。",
+    "engine": "claude",
+    "model": "claude-opus-5-5",
+    "access": "read-only",
+    "model_label": "Opus 5.5"
+  },
+  {
+    "id": "frontend",
+    "name": "前端设计师",
+    "description": "设计并实现清楚、易用的界面，核对交互与响应式体验。",
+    "engine": "claude",
+    "model": "claude-opus-5-5",
+    "access": "workspace-write",
+    "model_label": "Opus 5.5"
+  },
+  {
+    "id": "backend",
+    "name": "后端大师",
+    "description": "实现本地服务、数据逻辑和错误处理，并运行必要验证。",
+    "engine": "codex",
+    "model": "gpt-6.2-astra",
+    "access": "workspace-write",
+    "model_label": "GPT-6.2-Astra"
+  },
+  {
+    "id": "reviewer",
+    "name": "审查官",
+    "description": "审查前序交付，根据证据、优先级和具体位置给出反馈。",
+    "engine": "codex",
+    "model": "gpt-6.2-sol",
+    "access": "read-only",
+    "model_label": "GPT-6.2-Sol"
+  },
+  {
+    "id": "ideas",
+    "name": "点子王",
+    "description": "提出彼此有区别的可执行方案，讲清适用条件与代价。",
+    "engine": "antigravity",
+    "model": "gemini-4-hydrogen-medium",
+    "access": "read-only",
+    "model_label": "Gemini 4 Hydrogen Medium"
+  },
+  {
+    "id": "copy",
+    "name": "文案高手",
+    "description": "按目标读者写标题、文案或脚本，标出待确认的事实。",
+    "engine": "antigravity",
+    "model": "gemini-4-hydrogen-medium",
+    "access": "read-only",
+    "model_label": "Gemini 4 Hydrogen Medium"
+  },
+  {
+    "id": "research",
+    "name": "调研员",
+    "description": "调查用户指定的资料，归纳有证据的结论并记录出处。",
+    "engine": "codex",
+    "model": "gpt-6.2-sol",
+    "access": "read-only",
+    "model_label": "GPT-6.2-Sol"
+  },
+  {
+    "id": "factcheck",
+    "name": "核查员",
+    "description": "核对事实、数字、日期和出处，标出无法核实的部分。",
+    "engine": "codex",
+    "model": "gpt-6.2-astra",
+    "access": "read-only",
+    "model_label": "GPT-6.2-Astra"
+  }
+]

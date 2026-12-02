@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Agent 职位调度台</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/tasks.css">
+  <script src="/app.js" defer></script>
+</head>
+<body data-view="roles">
+  <svg class="icon-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-team" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M9 3.5h6M7 16c.5-2.5 5.5-2.5 6 0M15.5 10.5H18M15.5 13.5H18"/><circle cx="10" cy="10.5" r="1.8"/></symbol>
+    <symbol id="i-new" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 12h8m-4-4v8"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2v5.1l3.3 2"/></symbol>
+    <symbol id="i-find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 4.7 4.7"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h5m5 0h6M4 17h9m5 0h2"/><circle cx="11.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 8V6.5a2 2 0 0 1 2-2H10l2.2 2H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2V8Z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13m-5-5 5 5-5 5"/></symbol>
+  </svg>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand"><span class="brandmark" aria-hidden="true"><i></i><i></i></span><strong>Agent 调度台</strong></div>
+      <nav class="nav" aria-label="工作区">
+        <button id="new-task" class="nav-btn"><svg class="glyph"><use href="#i-new"/></svg>新任务</button>
+        <button id="roles-nav" class="nav-btn active"><svg class="glyph"><use href="#i-team"/></svg>职位</button>
+        <button id="all-runs" class="nav-btn" aria-label="任务记录"><svg class="glyph"><use href="#i-clock"/></svg><span>任务记录</span></button>
+      </nav>
+      <section class="side-group" id="side-team"><div class="side-head"><h2>我的团队</h2><span id="side-count"></span></div><div class="side-scroll" id="side-roles"></div></section>
+      <section class="side-group" id="side-history" hidden><div class="side-head"><h2>最近任务</h2><span id="history-count"></span></div><div id="history" class="side-scroll history"></div></section>
+      <button id="show-runtimes" class="side-settings" aria-label="执行环境" title="查看执行工具连接状态"><svg class="glyph"><use href="#i-sliders"/></svg><span class="settings-label">执行环境</span><span id="runtime-count"></span></button>
+    </aside>
+    <main>
+      <header class="topbar"><div class="view-title"><h1 id="breadcrumb">职位</h1><span id="view-count"></span><button id="template-open" class="secondary">工作流模板</button></div>
+        <button id="add-role" class="secondary"><svg class="glyph"><use href="#i-plus"/></svg>新建职位</button>
+        <button id="workspace-button" class="secondary" hidden><svg class="glyph"><use href="#i-folder"/></svg>项目目录</button>
+      </header>
+      <div class="workspace">
+        <section id="compose-view" class="view" hidden>
+          <div class="compose-welcome"><div class="team-stack" id="team-stack" aria-hidden="true"></div><h2>这次交给谁？</h2><p>用 <strong>@职位</strong> 选人，用「然后」安排交接顺序。</p>
+            <details class="available-team"><summary>选择参与职位</summary><div id="quick-roles" class="quick-roles"></div></details>
+          </div>
+          <section class="composer" aria-labelledby="task-label">
+            <div class="composer-head"><label id="task-label" for="task">任务描述</label><button id="example" class="link-btn">填入示例 ↗</button></div>
+            <div class="composer-input">
+              <textarea id="task" rows="3" aria-autocomplete="list" aria-controls="mentions" placeholder="想交给团队什么任务？输入 @ 选择职位…"></textarea>
+              <div id="mentions" class="mentions" role="listbox" hidden></div>
+            </div>
+            <div class="composer-foot"><div><button id="insert-mention" class="mention-trigger" title="插入职位">@</button><span>输入 @ 选择职位</span></div><button id="plan-button" class="primary">生成调度计划 <b>↗</b></button></div>
+            <p id="task-error" class="error" role="alert" hidden></p>
+          </section>
+        </section>
+        <section id="roles-view" class="view" aria-label="职位管理">
+          <div class="directory-tools"><div id="engine-filters" role="group" aria-label="按执行工具筛选">
+            <button data-filter="all" aria-pressed="true">全部职位 <small></small></button>
+            <button data-filter="claude" aria-pressed="false">Claude Code <small></small></button>
+            <button data-filter="codex" aria-pressed="false">Codex <small></small></button>
+            <button data-filter="antigravity" aria-pressed="false">Antigravity <small></small></button>
+          </div>
+            <label class="search-field"><svg class="glyph"><use href="#i-find"/></svg><input id="role-search" type="search" aria-label="搜索职位、职责或模型" placeholder="搜索职位或模型"></label>
+          </div>
+          <div id="role-grid" class="role-grid" aria-busy="true"><p class="grid-message">正在读取职位…</p></div>
+        </section>
+        <section id="run-view" class="view" hidden></section>
+        <aside class="inspector" aria-labelledby="inspector-title">
+          <div class="inspector-head"><span class="icon-square">↳</span><div><h2 id="inspector-title">调度计划</h2><p id="inspector-description">查看阶段、角色和执行顺序。</p></div></div>
+          <div id="inspector-content"></div>
+        </aside>
+      </div>
+    </main>
+  </div>
+  <dialog id="template-dialog" aria-labelledby="template-title"><form id="template-form">
+    <div class="dialog-head"><h2 id="template-title">工作流模板</h2><button type="button" class="icon-btn" data-close="template-dialog" aria-label="关闭">×</button></div>
+    <label>选择分工方式<select id="template-id" required></select></label>
+    <label>任务与可共享材料<textarea id="template-brief" required maxlength="9000" rows="5" placeholder="例如：例会结束后经常忘记跟进。请给新人设计一张行动卡。"></textarea></label>
+    <p class="error" id="template-error" hidden role="alert"></p>
+    <div class="dialog-foot"><button class="primary" id="template-prepare">查看分工计划</button></div>
+  </form></dialog>
+  <dialog id="workspace-dialog">
+    <form id="workspace-form">
+      <div class="dialog-head"><h2>项目目录</h2><button type="button" class="icon-btn" data-close="workspace-dialog" aria-label="关闭">×</button></div>
+      <p>角色以此目录为工作区。填写本机已有目录的绝对路径。</p>
+      <label>工作区路径<input id="workspace-path" required spellcheck="false"></label>
+      <div class="dialog-foot"><button type="button" class="secondary" data-close="workspace-dialog">取消</button><button class="primary">保存项目目录</button></div>
+    </form>
+  </dialog>
+  <dialog id="runtime-dialog" aria-labelledby="runtime-title"><div class="dialog-head"><h2 id="runtime-title">执行环境</h2><button type="button" class="icon-btn" data-close="runtime-dialog" aria-label="关闭">×</button></div><div id="runtime-status"></div></dialog>
+  <dialog id="history-dialog" aria-labelledby="history-title"><div class="dialog-head"><h2 id="history-title">任务记录</h2><button type="button" class="icon-btn" data-close="history-dialog" aria-label="关闭">×</button></div><div id="all-history"></div></dialog>
+  <dialog id="role-dialog">
+    <form id="role-form">
+      <div class="dialog-head"><h2 id="role-dialog-title">新建职位</h2><button type="button" class="icon-btn" data-close="role-dialog" aria-label="关闭">×</button></div>
+      <input id="role-id" type="hidden">
+      <label>职位名称<input id="role-name" required maxlength="24" placeholder="例如：后端开发"></label>
+      <label>职责说明<textarea id="role-desc" rows="4" required maxlength="2000" placeholder="写明职责与交付内容"></textarea></label>
+      <div class="form-row"><label>执行工具<select id="role-engine" aria-describedby="engine-hint"></select></label><label>指定模型<input id="role-model" required maxlength="120" spellcheck="false" list="model-options" aria-describedby="model-hint"><datalist id="model-options"></datalist></label></div>
+      <p id="engine-hint" class="field-help"></p>
+      <p id="model-hint" class="field-help">指定模型不可用时，此步骤会报告阻塞。需要换模型时，请重新配置职位。</p>
+      <label>权限<select id="role-access" aria-describedby="access-hint"><option value="read-only">只读</option><option value="workspace-write">可编辑工作区</option></select></label>
+      <p id="access-hint" class="field-help" hidden>Antigravity 只接收任务文字和前序回执，无法读取或编辑本机工作区。</p>
+      <p id="role-error" class="error" role="alert" hidden></p>
+      <div class="dialog-foot"><button id="delete-role" type="button" class="danger" hidden>删除职位</button><button type="button" class="secondary" data-close="role-dialog">取消</button><button class="primary">保存职位</button></div>
+    </form>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

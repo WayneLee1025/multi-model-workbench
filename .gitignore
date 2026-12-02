@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+运行记录*/
+.env
+.env.*
+*.log
+*.tmp
+.venv/
