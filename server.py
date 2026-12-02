@@ -30,6 +30,8 @@ ROOT = Path(__file__).resolve().parent
 WEB = ROOT / 'web'
 mimetypes.add_type('image/webp', '.webp')
 DEFAULT_PORT = 8775
+GPT62_CLI_MIN = (0, 166, 0)
+GPT62_IDS = {'gpt-6.2-sol', 'gpt-6.2-astra'}
 ACTIVE = {'queued', 'running'}
 ACCESS = {'read-only', 'workspace-write'}
 RECEIPT_SCHEMA = {
@@ -154,9 +156,56 @@ def stop_process(process):
         process.kill()
 
 
-def inspect_codex():
-    executable = shutil.which('codex')
-    result = dict(available=False, label='Codex', detail='未找到本机 Codex CLI。', models=[])
+def desktop_codex_candidates():
+    if os.name != 'nt':
+        return
+    import winreg
+    base = r'Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages'
+    prefix = os.path.join(os.environ.get('ProgramFiles', r'C:\Program Files'), 'WindowsApps')
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, base) as packages:
+            for i in range(winreg.QueryInfoKey(packages)[0]):
+                name = winreg.EnumKey(packages, i)
+                if not re.fullmatch(r'OpenAI\.Codex_[\d.]+_(x64|arm64)__2p2nqsd0c76g0', name, re.I):
+                    continue
+                try:
+                    with winreg.OpenKey(packages, name) as package:
+                        directory, _ = winreg.QueryValueEx(package, 'PackageRootFolder')
+                    if os.path.normcase(os.path.normpath(directory)) == os.path.normcase(os.path.join(prefix, name)):
+                        yield str(Path(directory) / 'app' / 'resources' / 'codex.exe')
+                except OSError:
+                    continue
+    except OSError:
+        return
+
+
+def choose_codex():
+    candidates = [(p, 'desktop') for p in desktop_codex_candidates()]
+    if path := shutil.which('codex'):
+        candidates.append((path, 'path'))
+    best = ('', '', '', ())
+    for path, source in candidates:
+        try:
+            probe = subprocess.run([path, '--version'], capture_output=True, text=True,
+                                   encoding='utf-8', errors='replace', timeout=4, stdin=subprocess.DEVNULL,
+                                   creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            match = re.search(r'(?m)^codex-cli ([\d.]+(?:-[\w.]+)?)\s*$', probe.stdout)
+            if probe.returncode != 0 or not match:
+                continue
+            version = match[1]
+            release = tuple(int(x) for x in version.split('-', 1)[0].split('.'))
+            if len(release) != 3:
+                continue
+            if release > best[3]:
+                best = (path, source, version, release)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            continue
+    return best
+
+
+def inspect_codex(executable, source, version):
+    result = dict(available=False, label='Codex', detail='未找到可验证版本的本机 Codex CLI。',
+                  models=[], cliVersion=version, cliSource=source)
     if not executable:
         return result
     try:
@@ -167,7 +216,8 @@ def inspect_codex():
             if status.returncode:
                 result['detail'] = '请在本机完成 Codex 登录后再派单。'
                 return result
-            result.update(available=True, detail='已检测到 Codex 登录，按职位指定的模型 ID 调用。')
+            label = '桌面客户端' if source == 'desktop' else '系统 PATH'
+            result.update(available=True, detail=f'Codex CLI {version}（{label}），按职位指定模型。')
             catalog = subprocess.run([executable, 'debug', 'models'], **options)
             if not catalog.returncode:
                 result['models'] = [m['slug'] for m in json.loads(catalog.stdout).get('models', [])
@@ -192,7 +242,7 @@ class Desk:
         self.runtime_checked_at = float('-inf')
         self.processes = {}
         self.cancelled = set()
-        self.codex = shutil.which('codex')
+        self.codex, self.codex_source, self.codex_version, _ = choose_codex()
         self.windows_sandbox = configured_windows_sandbox()
         if self.state_path.exists():
             state = json.loads(self.state_path.read_text(encoding='utf-8'))
@@ -219,7 +269,7 @@ class Desk:
     def runtimes(self):
         with self.runtime_lock:
             if time.monotonic() - self.runtime_checked_at >= 60:
-                inspectors = {'codex': inspect_codex, **{k: v.inspect_runtime for k, v in EXTERNAL.items()}}
+                inspectors = {'codex': partial(inspect_codex, self.codex, self.codex_source, self.codex_version), **{k: v.inspect_runtime for k, v in EXTERNAL.items()}}
                 with ThreadPoolExecutor(max_workers=len(inspectors)) as pool:
                     jobs = {key: pool.submit(probe) for key, probe in inspectors.items()}
                     self.runtime_cache = {key: future.result() for key, future in jobs.items()}
@@ -236,6 +286,9 @@ class Desk:
             return EXTERNAL[engine].preflight(model, role['access'], runtime)
         if engine != 'codex' or not runtime.get('available'):
             return runtime.get('detail') or '执行工具不可用。'
+        if model in GPT62_IDS and (version := runtime.get('cliVersion')):
+            if tuple(map(int, version.split('-', 1)[0].split('.'))) < GPT62_CLI_MIN:
+                return f'当前 Codex CLI {version} 低于 {model} 所需的 0.166.0，请检查工作台的 Codex 入口。'
         return ''
 
     def snapshot(self):
@@ -405,6 +458,13 @@ class Desk:
                 failures.append(error.get('message', '') if isinstance(error, dict) else str(error))
         if code or failures:
             info = next((entry for entry in reversed(failures) if entry), '') or err.strip()
+            lowered = info.lower()
+            if ('model_not_in_accessible_catalog' in lowered or 'model_not_found' in lowered or
+                    ('model is not supported' in lowered and 'account' in lowered)):
+                label = '桌面客户端' if self.codex_source == 'desktop' else '系统 PATH'
+                location = f'Codex CLI {self.codex_version}（{label}）' if self.codex_version else '当前 Codex CLI'
+                return '', (f"{location} 未接受指定模型 {role['model']}。"
+                            "这条回执不能单独证明账号无权限；未自动切换模型。"), ''
             return '', (info[-1300:] if info else f'Codex 执行失败（退出码 {code}）。'), ''
         if not messages:
             return '', 'Codex 未返回可用回执。', ''
