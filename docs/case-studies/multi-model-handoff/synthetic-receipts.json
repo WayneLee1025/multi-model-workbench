@@ -1,0 +1,54 @@
+{
+  "evidenceKind": "synthetic_public_example",
+  "notOriginalReceipt": true,
+  "cases": [
+    {
+      "name": "success",
+      "status": "completed",
+      "steps": [
+        {
+          "phase": 1,
+          "status": "completed",
+          "actualModel": null
+        },
+        {
+          "phase": 2,
+          "status": "completed",
+          "actualModel": null
+        },
+        {
+          "phase": 3,
+          "status": "completed",
+          "actualModel": null
+        },
+        {
+          "phase": 4,
+          "status": "completed",
+          "actualModel": null
+        }
+      ]
+    },
+    {
+      "name": "dependency_failure",
+      "status": "failed",
+      "steps": [
+        {
+          "phase": 1,
+          "status": "failed",
+          "reasonCode": "INPUT_UNAVAILABLE",
+          "actualModel": null
+        },
+        {
+          "phase": 2,
+          "status": "skipped",
+          "actualModel": null
+        },
+        {
+          "phase": 3,
+          "status": "skipped",
+          "actualModel": null
+        }
+      ]
+    }
+  ]
+}
